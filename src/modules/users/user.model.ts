@@ -12,6 +12,8 @@ export type UserDocument = {
   role: UserRole;
   /** BetterAuth has no ban feature enabled, so blocking is tracked here. Defaults to `false`. */
   isBlocked?: boolean;
+  /** BetterAuth's own flag; operators must be verified before posting batches. Defaults to `false`. */
+  isVerified?: boolean;
   image?: string;
   createdAt: Date;
   updatedAt: Date;
@@ -25,4 +27,5 @@ export type UserFilter = {
 export type UserUpdateInput = {
   role?: UserRole;
   isBlocked?: boolean;
+  isVerified?: boolean;
 };

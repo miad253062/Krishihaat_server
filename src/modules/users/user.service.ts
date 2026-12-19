@@ -11,6 +11,7 @@ const USER_PROJECTION = {
   phone: 1,
   role: 1,
   isBlocked: 1,
+  isVerified: 1,
   image: 1,
   createdAt: 1,
   updatedAt: 1,
@@ -40,9 +41,19 @@ export async function getAllUsers(filter: UserFilter = {}): Promise<UserDocument
 export async function updateUser(id: string, payload: UserUpdateInput): Promise<UserDocument | null> {
   if (!ObjectId.isValid(id)) return null;
 
+  // `role`, `isBlocked` and `isVerified` are the only writable fields (plus `updatedAt`).
   return users().findOneAndUpdate(
     { _id: new ObjectId(id) },
     { $set: { ...payload, updatedAt: new Date() } },
     { returnDocument: 'after', projection: USER_PROJECTION },
   );
+}
+
+
+/** Minimal lookup so the controller can compare the requester's email with the target user. */
+export async function getUserEmail(id: string): Promise<string | null> {
+  if (!ObjectId.isValid(id)) return null;
+
+  const user = await users().findOne({ _id: new ObjectId(id) }, { projection: { email: 1 } });
+  return user?.email ?? null;
 }
