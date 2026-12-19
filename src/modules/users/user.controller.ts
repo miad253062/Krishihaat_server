@@ -1,0 +1,77 @@
+import type { Request, Response } from 'express';
+import { ObjectId } from 'mongodb';
+import * as userService from './user.service.ts';
+import type { UserFilter, UserRole, UserUpdateInput } from './user.model.ts';
+
+const USER_ROLES: readonly UserRole[] = ['user', 'operator', 'admin'];
+
+const isUserRole = (value: unknown): value is UserRole =>
+  typeof value === 'string' && (USER_ROLES as readonly string[]).includes(value);
+
+const sendSuccess = <T>(res: Response, status: number, message: string, data: T): void => {
+  res.status(status).json({ success: true, message, data });
+};
+
+const sendError = (res: Response, status: number, message: string): void => {
+  res.status(status).json({ success: false, message, data: null });
+};
+
+export async function getAllUsersHandler(req: Request, res: Response): Promise<void> {
+  try {
+    const { search, role } = req.query;
+
+    if (search !== undefined && typeof search !== 'string') {
+      return sendError(res, 400, 'search must be a string');
+    }
+    if (role !== undefined && !isUserRole(role)) {
+      return sendError(res, 400, `role must be one of: ${USER_ROLES.join(', ')}`);
+    }
+
+    const filter: UserFilter = {};
+    if (typeof search === 'string' && search.trim()) filter.search = search.trim();
+    if (role !== undefined) filter.role = role;
+
+    const users = await userService.getAllUsers(filter);
+    sendSuccess(res, 200, 'Users fetched successfully', users);
+  } catch (error) {
+    console.error('getAllUsers failed:', error);
+    sendError(res, 500, 'Failed to fetch users');
+  }
+}
+
+export async function updateUserHandler(req: Request, res: Response): Promise<void> {
+  try {
+    const { id } = req.params;
+    if (typeof id !== 'string' || !ObjectId.isValid(id)) {
+      return sendError(res, 400, 'Invalid user id');
+    }
+
+    const body = (req.body ?? {}) as Partial<UserUpdateInput>;
+    const { role, isBlocked } = body;
+
+    if (role !== undefined && !isUserRole(role)) {
+      return sendError(res, 400, `role must be one of: ${USER_ROLES.join(', ')}`);
+    }
+    if (isBlocked !== undefined && typeof isBlocked !== 'boolean') {
+      return sendError(res, 400, 'isBlocked must be a boolean');
+    }
+
+    const payload: UserUpdateInput = {};
+    if (role !== undefined) payload.role = role;
+    if (isBlocked !== undefined) payload.isBlocked = isBlocked;
+
+    if (Object.keys(payload).length === 0) {
+      return sendError(res, 400, 'No updatable fields provided');
+    }
+
+    const updated = await userService.updateUser(id, payload);
+    if (!updated) {
+      return sendError(res, 404, 'User not found');
+    }
+
+    sendSuccess(res, 200, 'User updated successfully', updated);
+  } catch (error) {
+    console.error('updateUser failed:', error);
+    sendError(res, 500, 'Failed to update user');
+  }
+}
