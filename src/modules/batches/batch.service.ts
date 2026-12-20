@@ -90,7 +90,7 @@ export async function getAllBatches(filter: BatchQueryFilter = {}): Promise<Batc
 
   if (filter.search) {
     const search = new RegExp(escapeRegex(filter.search), 'i');
-    query.$or = [{ title: search }, { cropName: search }];
+    query.$or = [{ title: search }, { cropName: search }, { farmName: search }];
   }
   if (filter.category) query.category = filter.category;
   if (filter.district) query.district = filter.district;
