@@ -1,12 +1,16 @@
 import { Router } from "express";
 import { batchRouter } from "../modules/batches/batch.route.ts";
 import { cropRouter } from "../modules/crops/crop.route.ts";
+import { orderRouter } from "../modules/orders/order.route.ts";
+import { paymentRouter } from "../modules/payments/payment.route.ts";
 import { userRouter } from "../modules/users/user.route.ts";
 
 const router = Router();
 
 router.use('/batch', batchRouter);
 router.use('/crop', cropRouter);
+router.use('/order', orderRouter);
+router.use('/payment', paymentRouter);
 router.use('/user', userRouter);
 
 
