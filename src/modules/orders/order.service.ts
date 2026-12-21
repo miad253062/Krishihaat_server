@@ -151,3 +151,42 @@ export async function getOrdersByBatch(batchId: string): Promise<OrderDocument[]
 export async function getAllOrders(): Promise<OrderDocument[]> {
   return orders().find({}).sort({ createdAt: -1 }).toArray();
 }
+
+
+/**
+ * Legal operator-driven order steps: `confirmed` → `dispatched` → `delivered`.
+ * `pending` must settle through payment first; `cancelled`/`failed` are final.
+ */
+const ALLOWED_TRANSITIONS: Partial<Record<OrderDocument['status'], OrderDocument['status']>> = {
+  confirmed: 'dispatched',
+  dispatched: 'delivered',
+};
+
+
+/** Moves an order one step along the fulfilment path and returns it. */
+export async function updateOrderStatus(orderId: string, nextStatus: string): Promise<OrderDocument> {
+  if (!ObjectId.isValid(orderId)) {
+    throw new OrderServiceError(400, 'Invalid order id');
+  }
+
+  const order = await orders().findOne({ _id: new ObjectId(orderId) });
+  if (!order) {
+    throw new OrderServiceError(404, 'Order not found');
+  }
+
+  const allowedNext = ALLOWED_TRANSITIONS[order.status];
+  if (allowedNext === undefined || allowedNext !== nextStatus) {
+    throw new OrderServiceError(400, 'Invalid order status transition');
+  }
+
+  const updated = await orders().findOneAndUpdate(
+    { _id: order._id },
+    { $set: { status: nextStatus, updatedAt: new Date() } },
+    { returnDocument: 'after' },
+  );
+  if (!updated) {
+    throw new OrderServiceError(404, 'Order not found');
+  }
+
+  return updated;
+}

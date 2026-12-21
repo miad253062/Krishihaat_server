@@ -89,3 +89,22 @@ export async function getAllOrdersHandler(req: Request, res: Response): Promise<
     sendCaughtError(res, error, 'getAllOrders');
   }
 }
+
+export async function updateOrderStatusHandler(req: Request, res: Response): Promise<void> {
+  try {
+    const { id } = req.params;
+    if (typeof id !== 'string') {
+      return sendError(res, 400, 'Invalid order id');
+    }
+
+    const body = (req.body ?? {}) as { status?: unknown };
+    if (typeof body.status !== 'string' || !body.status.trim()) {
+      return sendError(res, 400, 'status is required');
+    }
+
+    const updated = await orderService.updateOrderStatus(id, body.status.trim());
+    sendSuccess(res, 200, 'Order status updated successfully', updated);
+  } catch (error) {
+    sendCaughtError(res, error, 'updateOrderStatus');
+  }
+}
