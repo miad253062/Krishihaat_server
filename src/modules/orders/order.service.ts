@@ -100,6 +100,7 @@ export async function initOrder(payload: OrderInitInput): Promise<{
   const session = await stripe().checkout.sessions.create({
     mode: 'payment',
     currency: 'bdt',
+    customer_email: payload.buyerEmail,
     line_items: [
       {
         price_data: {
