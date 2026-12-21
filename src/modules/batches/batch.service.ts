@@ -1,6 +1,7 @@
 import { ObjectId, type Filter } from 'mongodb';
 import { db } from '../../config/db.ts';
 import type { CropDocument } from '../crops/crop.model.ts';
+import type { OrderDocument } from '../orders/order.model.ts';
 import type { UserDocument } from '../users/user.model.ts';
 import type {
   BatchDocument,
@@ -13,6 +14,7 @@ import type {
 
 const batches = () => db.collection<BatchDocument>('batches');
 const crops = () => db.collection<CropDocument>('crops');
+const orders = () => db.collection<OrderDocument>('orders');
 const users = () => db.collection<UserDocument>('user');
 
 /** Escapes user input so characters like `(` can't break the regex. */
@@ -136,6 +138,15 @@ export async function updateBatch(id: string, payload: BatchUpdateInput): Promis
   if (existing.status !== 'open') {
     throw new BatchServiceError(400, 'Only open batches can be edited');
   }
+  // Re-checked on every write, not just at creation: an operator whose
+  // verification was revoked must not be able to edit existing batches.
+  const operator = await users().findOne({ email: existing.operatorEmail });
+  if (!operator) {
+    throw new BatchServiceError(403, 'Operator account not found');
+  }
+  if (operator.isVerified !== true) {
+    throw new BatchServiceError(403, 'Operator must be verified before editing batches');
+  }
 
   const { totalKg, harvestDate, ...rest } = payload;
   const update: Partial<BatchDocument> = { ...rest, updatedAt: new Date() };
@@ -167,10 +178,30 @@ export async function updateBatchStatus(id: string, newStatus: BatchStatus): Pro
     throw new BatchServiceError(400, `Cannot change status from "${existing.status}" to "${newStatus}"`);
   }
 
-  // TODO: when the orders collection lands, cascade this status to its orders.
+  // Cascade the batch step onto its buyer orders — same legal steps as
+  // order.service.ts (confirmed → dispatched → delivered), plus the cancel
+  // path which flags paid orders for refund.
+  const now = new Date();
+  if (existing.status === 'open' && newStatus === 'dispatched') {
+    await orders().updateMany(
+      { batchId: new ObjectId(id), status: 'confirmed' },
+      { $set: { status: 'dispatched', updatedAt: now } },
+    );
+  } else if (existing.status === 'dispatched' && newStatus === 'delivered') {
+    await orders().updateMany(
+      { batchId: new ObjectId(id), status: 'dispatched' },
+      { $set: { status: 'delivered', updatedAt: now } },
+    );
+  } else if (existing.status === 'open' && newStatus === 'cancelled') {
+    await orders().updateMany(
+      { batchId: new ObjectId(id), status: 'confirmed' },
+      { $set: { status: 'cancelled', paymentStatus: 'refund_pending', updatedAt: now } },
+    );
+  }
+
   return batches().findOneAndUpdate(
     { _id: new ObjectId(id) },
-    { $set: { status: newStatus, updatedAt: new Date() } },
+    { $set: { status: newStatus, updatedAt: now } },
     { returnDocument: 'after' },
   );
 }
@@ -179,6 +210,17 @@ export async function updateBatchStatus(id: string, newStatus: BatchStatus): Pro
 export async function deleteBatch(id: string): Promise<boolean> {
   if (!ObjectId.isValid(id)) return false;
 
-  const result = await batches().deleteOne({ _id: new ObjectId(id) });
+  const batchId = new ObjectId(id);
+
+  // A batch with live buyer orders can never be removed out from under them.
+  const confirmedOrders = await orders().countDocuments({
+    batchId,
+    status: { $in: ['confirmed', 'dispatched', 'delivered'] },
+  });
+  if (confirmedOrders > 0) {
+    throw new BatchServiceError(400, 'Cannot delete a batch that already has confirmed orders.');
+  }
+
+  const result = await batches().deleteOne({ _id: batchId });
   return result.deletedCount === 1;
 }

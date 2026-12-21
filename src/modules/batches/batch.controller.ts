@@ -28,6 +28,18 @@ const isPositiveNumber = (value: unknown): value is number =>
 const isDateString = (value: unknown): value is string =>
   typeof value === 'string' && !Number.isNaN(Date.parse(value));
 
+/**
+ * Strictly-future check: anything at or before today's UTC midnight is
+ * rejected, so a harvest dated today or in the past gets a 400.
+ */
+const isFutureDate = (value: string): boolean => {
+  const timestamp = Date.parse(value);
+  if (Number.isNaN(timestamp)) return false;
+  const now = new Date();
+  const startOfTodayUtc = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
+  return timestamp > startOfTodayUtc;
+};
+
 const sendSuccess = <T>(res: Response, status: number, message: string, data: T): void => {
   res.status(status).json({ success: true, message, data });
 };
@@ -56,6 +68,7 @@ export async function createBatchHandler(req: Request, res: Response): Promise<v
     if (!isNonEmptyString(description)) return sendError(res, 400, 'description is required');
     if (!isNonEmptyString(district)) return sendError(res, 400, 'district is required');
     if (!isDateString(harvestDate)) return sendError(res, 400, 'harvestDate must be a valid date string');
+    if (!isFutureDate(harvestDate)) return sendError(res, 400, 'harvestDate must be a future date');
     if (!isNonEmptyString(operatorName)) return sendError(res, 400, 'operatorName is required');
     if (!isNonEmptyString(operatorEmail)) return sendError(res, 400, 'operatorEmail is required');
     if (!isNonEmptyString(farmName)) return sendError(res, 400, 'farmName is required');
@@ -178,6 +191,9 @@ export async function updateBatchHandler(req: Request, res: Response): Promise<v
     }
     if (body.harvestDate !== undefined && !isDateString(body.harvestDate)) {
       return sendError(res, 400, 'harvestDate must be a valid date string');
+    }
+    if (body.harvestDate !== undefined && !isFutureDate(body.harvestDate)) {
+      return sendError(res, 400, 'harvestDate must be a future date');
     }
     if (body.farmName !== undefined && !isNonEmptyString(body.farmName)) {
       return sendError(res, 400, 'farmName must be a non-empty string');
