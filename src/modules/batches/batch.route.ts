@@ -7,15 +7,14 @@ import {
   updateBatchHandler,
   updateBatchStatusHandler,
 } from './batch.controller.ts';
-import { verifyToken, verifyOperator } from '../../middlewares/auth.middleware.ts';
 
 export const batchRouter = express.Router();
 
 batchRouter.use(express.json());
 
-batchRouter.post('/', verifyToken, verifyOperator, createBatchHandler);
+batchRouter.post('/', createBatchHandler);
 batchRouter.get('/', getAllBatchesHandler);
 batchRouter.get('/:id', getBatchByIdHandler);
-batchRouter.patch('/:id', verifyToken, verifyOperator, updateBatchHandler);
-batchRouter.patch('/:id/status', verifyToken, verifyOperator, updateBatchStatusHandler);
-batchRouter.delete('/:id', verifyToken, verifyOperator, deleteBatchHandler);
+batchRouter.patch('/:id', updateBatchHandler);
+batchRouter.patch('/:id/status', updateBatchStatusHandler);
+batchRouter.delete('/:id', deleteBatchHandler);

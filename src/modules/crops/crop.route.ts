@@ -5,15 +5,14 @@ import {
   getAllCropsHandler,
   updateCropHandler,
 } from './crop.controller.ts';
-import { verifyToken, verifyAdmin } from '../../middlewares/auth.middleware.ts';
 
 export const cropRoutes = express.Router();
 
 cropRoutes.use(express.json());
 
-cropRoutes.post('/', verifyToken, verifyAdmin, createCropHandler);
+cropRoutes.post('/', createCropHandler);
 cropRoutes.get('/', getAllCropsHandler);
-cropRoutes.patch('/:id', verifyToken, verifyAdmin, updateCropHandler);
-cropRoutes.delete('/:id', verifyToken, verifyAdmin, deleteCropHandler);
+cropRoutes.patch('/:id', updateCropHandler);
+cropRoutes.delete('/:id', deleteCropHandler);
 
 export const cropRouter = cropRoutes;
