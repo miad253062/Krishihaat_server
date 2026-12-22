@@ -57,3 +57,28 @@ export async function getUserEmail(id: string): Promise<string | null> {
   const user = await users().findOne({ _id: new ObjectId(id) }, { projection: { email: 1 } });
   return user?.email ?? null;
 }
+
+
+/**
+ * Whether the account behind `id` (preferred) or `email` has been blocked by an
+ * admin. Unknown or missing identifiers count as not blocked — this API has no
+ * auth layer yet, so the guard only fires when the request actually names a
+ * blocked account.
+ */
+export async function isBlocked(identity: { id?: string; email?: string }): Promise<boolean> {
+  const { id, email } = identity;
+
+  if (id && ObjectId.isValid(id)) {
+    const byId = await users().findOne({ _id: new ObjectId(id) }, { projection: { isBlocked: 1 } });
+    if (byId) return byId.isBlocked === true;
+  }
+
+  const trimmedEmail = email?.trim();
+  if (trimmedEmail) {
+    const exactEmail = new RegExp(`^${escapeRegex(trimmedEmail)}$`, 'i');
+    const byEmail = await users().findOne({ email: exactEmail }, { projection: { isBlocked: 1 } });
+    return byEmail?.isBlocked === true;
+  }
+
+  return false;
+}

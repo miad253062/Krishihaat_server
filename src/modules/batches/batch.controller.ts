@@ -1,5 +1,6 @@
 import type { Request, Response } from 'express';
 import { ObjectId } from 'mongodb';
+import { rejectIfBlocked } from '../users/block-guard.ts';
 import * as batchService from './batch.service.ts';
 import { BatchServiceError } from './batch.service.ts';
 import type {
@@ -62,6 +63,8 @@ export async function createBatchHandler(req: Request, res: Response): Promise<v
   try {
     const body = (req.body ?? {}) as Partial<BatchInput>;
     const { cropId, title, description, image, district, harvestDate, operatorName, operatorEmail, farmName } = body;
+
+    if (await rejectIfBlocked(req, res, { email: operatorEmail })) return;
 
     if (!isNonEmptyString(cropId)) return sendError(res, 400, 'cropId is required');
     if (!isNonEmptyString(title)) return sendError(res, 400, 'title is required');
@@ -175,6 +178,9 @@ export async function updateBatchHandler(req: Request, res: Response): Promise<v
       return sendError(res, 400, 'Invalid batch id');
     }
 
+    // Batch updates carry no identity in the body — only the X-User-* headers.
+    if (await rejectIfBlocked(req, res, {})) return;
+
     const body = (req.body ?? {}) as Partial<BatchUpdateInput>;
 
     if (body.title !== undefined && !isNonEmptyString(body.title)) {
@@ -242,6 +248,9 @@ export async function updateBatchStatusHandler(req: Request, res: Response): Pro
     if (typeof id !== 'string' || !ObjectId.isValid(id)) {
       return sendError(res, 400, 'Invalid batch id');
     }
+
+    // Status changes carry no identity in the body — only the X-User-* headers.
+    if (await rejectIfBlocked(req, res, {})) return;
 
     const body = (req.body ?? {}) as { status?: unknown };
     if (!isBatchStatus(body.status)) {

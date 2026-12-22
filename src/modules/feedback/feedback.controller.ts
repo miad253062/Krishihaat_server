@@ -1,4 +1,5 @@
 import type { Request, Response } from 'express';
+import { rejectIfBlocked } from '../users/block-guard.ts';
 import * as feedbackService from './feedback.service.ts';
 import { FeedbackServiceError } from './feedback.service.ts';
 import type { FeedbackInput, FeedbackQueryFilter } from './feedback.model.ts';
@@ -27,6 +28,8 @@ const isNonEmptyString = (value: unknown): value is string =>
 export async function createFeedbackHandler(req: Request, res: Response): Promise<void> {
   try {
     const body = (req.body ?? {}) as Partial<FeedbackInput>;
+
+    if (await rejectIfBlocked(req, res, { id: body.userId, email: body.userEmail })) return;
 
     if (!isNonEmptyString(body.batchId)) return sendError(res, 400, 'batchId is required');
     if (body.type !== 'feedback' && body.type !== 'complaint') {

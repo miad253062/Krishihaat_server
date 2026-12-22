@@ -1,4 +1,5 @@
 import type { Request, Response } from 'express';
+import { rejectIfBlocked } from '../users/block-guard.ts';
 import * as orderService from './order.service.ts';
 import { OrderServiceError } from './order.service.ts';
 import type { OrderInitInput } from './order.model.ts';
@@ -30,6 +31,8 @@ const isPositiveNumber = (value: unknown): value is number =>
 export async function initOrderHandler(req: Request, res: Response): Promise<void> {
   try {
     const body = (req.body ?? {}) as Partial<OrderInitInput>;
+
+    if (await rejectIfBlocked(req, res, { email: body.buyerEmail })) return;
 
     if (!isNonEmptyString(body.batchId)) return sendError(res, 400, 'batchId is required');
     if (!isPositiveNumber(body.quantityKg)) return sendError(res, 400, 'quantityKg must be a positive number');
