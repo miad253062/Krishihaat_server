@@ -29,10 +29,6 @@ const isPositiveNumber = (value: unknown): value is number =>
 const isDateString = (value: unknown): value is string =>
   typeof value === 'string' && !Number.isNaN(Date.parse(value));
 
-/**
- * Strictly-future check: anything at or before today's UTC midnight is
- * rejected, so a harvest dated today or in the past gets a 400.
- */
 const isFutureDate = (value: string): boolean => {
   const timestamp = Date.parse(value);
   if (Number.isNaN(timestamp)) return false;
@@ -49,7 +45,6 @@ const sendError = (res: Response, status: number, message: string): void => {
   res.status(status).json({ success: false, message, data: null });
 };
 
-/** Maps business-rule failures to their status code; everything else is a 500. */
 const sendCaughtError = (res: Response, error: unknown, label: string): void => {
   if (error instanceof BatchServiceError) {
     sendError(res, error.status, error.message);
@@ -178,7 +173,6 @@ export async function updateBatchHandler(req: Request, res: Response): Promise<v
       return sendError(res, 400, 'Invalid batch id');
     }
 
-    // Batch updates carry no identity in the body — only the X-User-* headers.
     if (await rejectIfBlocked(req, res, {})) return;
 
     const body = (req.body ?? {}) as Partial<BatchUpdateInput>;
@@ -249,7 +243,6 @@ export async function updateBatchStatusHandler(req: Request, res: Response): Pro
       return sendError(res, 400, 'Invalid batch id');
     }
 
-    // Status changes carry no identity in the body — only the X-User-* headers.
     if (await rejectIfBlocked(req, res, {})) return;
 
     const body = (req.body ?? {}) as { status?: unknown };

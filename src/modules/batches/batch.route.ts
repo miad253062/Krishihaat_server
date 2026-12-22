@@ -10,7 +10,6 @@ import {
 
 export const batchRouter = express.Router();
 
-// Body parsing scoped to batch routes so app.ts only needs the mount line.
 batchRouter.use(express.json());
 
 batchRouter.post('/', createBatchHandler);

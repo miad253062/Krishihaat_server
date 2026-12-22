@@ -9,7 +9,6 @@ const payments = () => db.collection<PaymentDocument>('payments');
 const orders = () => db.collection<OrderDocument>('orders');
 const batches = () => db.collection<BatchDocument>('batches');
 
-/** Business-rule failure the controller maps to its `status` code. */
 export class PaymentServiceError extends Error {
   status: number;
 
@@ -19,7 +18,6 @@ export class PaymentServiceError extends Error {
   }
 }
 
-// Lazily created so a missing key fails the request, not the whole server.
 let stripeClient: Stripe | null = null;
 
 const stripe = (): Stripe => {
@@ -31,7 +29,6 @@ const stripe = (): Stripe => {
   return stripeClient;
 };
 
-/** Builds the `payments` row shared by the verify and cancel flows. */
 const buildPaymentRecord = (
   order: OrderDocument,
   stripeSessionId: string,
@@ -83,7 +80,6 @@ export async function verifyPayment(sessionId: string, tranId: string): Promise<
 
   const batch = await batches().findOne({ _id: order.batchId });
 
-  // Atomic: only decrements while the batch is still open with enough stock.
   const updatedBatch = await batches().findOneAndUpdate(
     { _id: order.batchId, status: 'open', availableKg: { $gte: order.quantityKg } },
     { $inc: { availableKg: -order.quantityKg } },
@@ -107,7 +103,6 @@ export async function verifyPayment(sessionId: string, tranId: string): Promise<
 }
 
 
-/** Marks an abandoned (still pending) checkout as failed. */
 export async function cancelPayment(tranId: string): Promise<OrderDocument> {
   const order = await orders().findOne({ tranId });
   if (!order) {
@@ -134,13 +129,11 @@ export async function cancelPayment(tranId: string): Promise<OrderDocument> {
 }
 
 
-/** Buyer's payment history, newest first. */
 export async function getMyPayments(email: string): Promise<PaymentDocument[]> {
   return payments().find({ buyerEmail: email }).sort({ createdAt: -1 }).toArray();
 }
 
 
-/** Every payment record on the platform (for admin). */
 export async function getAllPayments(): Promise<PaymentDocument[]> {
   return payments().find({}).sort({ createdAt: -1 }).toArray();
 }

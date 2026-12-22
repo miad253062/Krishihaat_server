@@ -8,7 +8,6 @@ import {
 
 export const paymentRouter = express.Router();
 
-// Body parsing scoped to payment routes so app.ts only needs the mount line.
 paymentRouter.use(express.json());
 
 paymentRouter.get('/verify', verifyPaymentHandler);

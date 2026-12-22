@@ -4,8 +4,6 @@ export type OrderStatus = 'pending' | 'confirmed' | 'dispatched' | 'delivered' |
 
 export type OrderPaymentStatus = 'unpaid' | 'paid' | 'refund_pending';
 
-// Mirrors the `orders` collection in the `krishihaat` DB. `batchTitle` and
-// `cropName` are denormalized from the batch when the order is created.
 export type OrderDocument = {
   _id?: ObjectId;
   tranId: string;
@@ -26,11 +24,6 @@ export type OrderDocument = {
   updatedAt: Date;
 };
 
-/**
- * Fields accepted by `POST /api/v1/order/init`. `batchId`, `quantityKg` and
- * the buyer details come from the client; `totalAmount` and `tranId` are
- * always generated on the server.
- */
 export type OrderInitInput = {
   batchId: string;
   quantityKg: number;

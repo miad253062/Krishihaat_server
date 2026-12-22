@@ -6,7 +6,6 @@ import type { FeedbackDocument, FeedbackInput, FeedbackQueryFilter } from './fee
 const feedbacks = () => db.collection<FeedbackDocument>('feedbacks');
 const batches = () => db.collection<BatchDocument>('batches');
 
-/** Business-rule failure the controller maps to its `status` code. */
 export class FeedbackServiceError extends Error {
   status: number;
 
@@ -16,10 +15,6 @@ export class FeedbackServiceError extends Error {
   }
 }
 
-/**
- * Saves a notice and copies the batch details onto it server-side, so the
- * title, crop and operator info always come from the real batch record.
- */
 export async function createFeedback(payload: FeedbackInput): Promise<FeedbackDocument> {
   if (!ObjectId.isValid(payload.batchId)) {
     throw new FeedbackServiceError(400, 'Invalid batch id');
@@ -49,7 +44,6 @@ export async function createFeedback(payload: FeedbackInput): Promise<FeedbackDo
   return { _id: result.insertedId, ...doc };
 }
 
-/** Notices matching the optional filters, strictly newest first. */
 export async function getNotices(filter: FeedbackQueryFilter = {}): Promise<FeedbackDocument[]> {
   const query: Filter<FeedbackDocument> = {};
   if (filter.batchId) query.batchId = filter.batchId;
@@ -61,7 +55,6 @@ export async function getNotices(filter: FeedbackQueryFilter = {}): Promise<Feed
   return cursor.toArray();
 }
 
-/** Removes one notice; throws 400/404 when the id is invalid or unknown. */
 export async function deleteNotice(id: string): Promise<void> {
   if (!ObjectId.isValid(id)) {
     throw new FeedbackServiceError(400, 'Invalid feedback id');

@@ -7,7 +7,6 @@ import type { OrderDocument, OrderInitInput } from './order.model.ts';
 const orders = () => db.collection<OrderDocument>('orders');
 const batches = () => db.collection<BatchDocument>('batches');
 
-/** Business-rule failure the controller maps to its `status` code. */
 export class OrderServiceError extends Error {
   status: number;
 
@@ -17,7 +16,6 @@ export class OrderServiceError extends Error {
   }
 }
 
-// Lazily created so a missing key fails the request, not the whole server.
 let stripeClient: Stripe | null = null;
 
 const stripe = (): Stripe => {
@@ -31,7 +29,6 @@ const stripe = (): Stripe => {
 
 const clientUrl = () => process.env.CLIENT_URL ?? 'http://localhost:3000';
 
-/** `KH_<timestamp>_<random>` — unique per order attempt. */
 const makeTranId = (): string =>
   `KH_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
 
@@ -53,7 +50,6 @@ export async function initOrder(payload: OrderInitInput): Promise<{
     throw new OrderServiceError(400, 'Batch is not open for pre-orders');
   }
 
-  // The harvest day counts as passed once the day is over.
   const harvestDayEnd = new Date(batch.harvestDate);
   harvestDayEnd.setHours(23, 59, 59, 999);
   if (harvestDayEnd.getTime() < Date.now()) {
@@ -70,7 +66,6 @@ export async function initOrder(payload: OrderInitInput): Promise<{
     throw new OrderServiceError(400, `Only ${batch.availableKg} kg is still available`);
   }
 
-  // Never trust a client-sent amount — price always comes from the batch.
   const totalAmount = payload.quantityKg * batch.pricePerKg + batch.deliveryCharge;
   const tranId = makeTranId();
   const now = new Date();
@@ -129,13 +124,11 @@ export async function initOrder(payload: OrderInitInput): Promise<{
 }
 
 
-/** Buyer's own orders, newest first. */
 export async function getMyOrders(email: string): Promise<OrderDocument[]> {
   return orders().find({ buyerEmail: email }).sort({ createdAt: -1 }).toArray();
 }
 
 
-/** Orders placed against one batch (for its operator). */
 export async function getOrdersByBatch(batchId: string): Promise<OrderDocument[]> {
   if (!ObjectId.isValid(batchId)) {
     throw new OrderServiceError(400, 'Invalid batch id');
@@ -147,23 +140,17 @@ export async function getOrdersByBatch(batchId: string): Promise<OrderDocument[]
 }
 
 
-/** Every order on the platform (for admin). */
 export async function getAllOrders(): Promise<OrderDocument[]> {
   return orders().find({}).sort({ createdAt: -1 }).toArray();
 }
 
 
-/**
- * Legal operator-driven order steps: `confirmed` → `dispatched` → `delivered`.
- * `pending` must settle through payment first; `cancelled`/`failed` are final.
- */
 const ALLOWED_TRANSITIONS: Partial<Record<OrderDocument['status'], OrderDocument['status']>> = {
   confirmed: 'dispatched',
   dispatched: 'delivered',
 };
 
 
-/** Moves an order one step along the fulfilment path and returns it. */
 export async function updateOrderStatus(orderId: string, nextStatus: string): Promise<OrderDocument> {
   if (!ObjectId.isValid(orderId)) {
     throw new OrderServiceError(400, 'Invalid order id');

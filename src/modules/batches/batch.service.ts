@@ -17,10 +17,8 @@ const crops = () => db.collection<CropDocument>('crops');
 const orders = () => db.collection<OrderDocument>('orders');
 const users = () => db.collection<UserDocument>('user');
 
-/** Escapes user input so characters like `(` can't break the regex. */
 const escapeRegex = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-/** Business-rule failure the controller maps to its `status` code. */
 export class BatchServiceError extends Error {
   status: number;
 
@@ -30,7 +28,6 @@ export class BatchServiceError extends Error {
   }
 }
 
-/** Legal status changes — `delivered` and `cancelled` are final. */
 const ALLOWED_TRANSITIONS: Record<BatchStatus, readonly BatchStatus[]> = {
   open: ['dispatched', 'cancelled'],
   dispatched: ['delivered'],
@@ -138,8 +135,6 @@ export async function updateBatch(id: string, payload: BatchUpdateInput): Promis
   if (existing.status !== 'open') {
     throw new BatchServiceError(400, 'Only open batches can be edited');
   }
-  // Re-checked on every write, not just at creation: an operator whose
-  // verification was revoked must not be able to edit existing batches.
   const operator = await users().findOne({ email: existing.operatorEmail });
   if (!operator) {
     throw new BatchServiceError(403, 'Operator account not found');
@@ -178,9 +173,6 @@ export async function updateBatchStatus(id: string, newStatus: BatchStatus): Pro
     throw new BatchServiceError(400, `Cannot change status from "${existing.status}" to "${newStatus}"`);
   }
 
-  // Cascade the batch step onto its buyer orders — same legal steps as
-  // order.service.ts (confirmed → dispatched → delivered), plus the cancel
-  // path which flags paid orders for refund.
   const now = new Date();
   if (existing.status === 'open' && newStatus === 'dispatched') {
     await orders().updateMany(
@@ -212,7 +204,6 @@ export async function deleteBatch(id: string): Promise<boolean> {
 
   const batchId = new ObjectId(id);
 
-  // A batch with live buyer orders can never be removed out from under them.
   const confirmedOrders = await orders().countDocuments({
     batchId,
     status: { $in: ['confirmed', 'dispatched', 'delivered'] },

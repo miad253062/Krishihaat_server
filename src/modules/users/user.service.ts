@@ -4,7 +4,6 @@ import type { UserDocument, UserFilter, UserUpdateInput } from './user.model.ts'
 
 const users = () => db.collection<UserDocument>('user');
 
-/** Only expose the fields the Manage Users API returns — never account/session secrets. */
 const USER_PROJECTION = {
   name: 1,
   email: 1,
@@ -17,7 +16,6 @@ const USER_PROJECTION = {
   updatedAt: 1,
 };
 
-/** Escapes user input so characters like `(` can't break the regex. */
 const escapeRegex = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 
@@ -41,7 +39,6 @@ export async function getAllUsers(filter: UserFilter = {}): Promise<UserDocument
 export async function updateUser(id: string, payload: UserUpdateInput): Promise<UserDocument | null> {
   if (!ObjectId.isValid(id)) return null;
 
-  // `role`, `isBlocked` and `isVerified` are the only writable fields (plus `updatedAt`).
   return users().findOneAndUpdate(
     { _id: new ObjectId(id) },
     { $set: { ...payload, updatedAt: new Date() } },
@@ -50,7 +47,6 @@ export async function updateUser(id: string, payload: UserUpdateInput): Promise<
 }
 
 
-/** Minimal lookup so the controller can compare the requester's email with the target user. */
 export async function getUserEmail(id: string): Promise<string | null> {
   if (!ObjectId.isValid(id)) return null;
 
@@ -59,12 +55,6 @@ export async function getUserEmail(id: string): Promise<string | null> {
 }
 
 
-/**
- * Whether the account behind `id` (preferred) or `email` has been blocked by an
- * admin. Unknown or missing identifiers count as not blocked — this API has no
- * auth layer yet, so the guard only fires when the request actually names a
- * blocked account.
- */
 export async function isBlocked(identity: { id?: string; email?: string }): Promise<boolean> {
   const { id, email } = identity;
 

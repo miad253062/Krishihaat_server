@@ -13,47 +13,33 @@ const batches = () => db.collection<BatchDocument>('batches');
 const orders = () => db.collection<OrderDocument>('orders');
 const payments = () => db.collection<PaymentDocument>('payments');
 
-/** Row shape produced by the user `$group` below. */
 type UserStatsRow = {
   _id: null;
   totalUsers: number;
   totalBuyers: number;
   totalOperators: number;
   verifiedOperators: number;
+  pendingOperators: number;
   blockedUsers: number;
 };
 
-/** Row shape produced by the crops / batches / orders count `$group`s. */
 type CountRow = {
   _id: null;
   total: number;
   activeOrOpen: number;
 };
 
-/** Row shape produced by the "group by key + count" `$group`s. */
 type GroupRow = {
   _id: string;
   count: number;
 };
 
-/** Row shape produced by the payments revenue `$group` below. */
 type RevenueRow = {
   _id: null;
   totalRevenue: number;
 };
 
-/**
- * Aggregates every Admin Overview number in one round of parallel queries.
- *
- * Everything is computed by native MongoDB aggregation pipelines
- * (`$match` → `$group` → `$sum` / `$cond` → `$sort` → `$project`); the driver
- * never pulls raw documents into Node. Empty collections yield zeros (and
- * empty chart arrays) instead of missing fields.
- */
 export async function getAdminStats(): Promise<AdminStats> {
-  // One pass over `user` for all five user counts ($cond acts as a
-  // conditional SUM, i.e. COUNT IF). `isBlocked`/`isVerified` may be absent
-  // on older documents, so compare against `true` (missing → false).
   const userPipeline: Document[] = [
     {
       $group: {
@@ -70,12 +56,20 @@ export async function getAdminStats(): Promise<AdminStats> {
             ],
           },
         },
+        pendingOperators: {
+          $sum: {
+            $cond: [
+              { $and: [{ $eq: ['$role', 'operator'] }, { $ne: ['$isVerified', true] }] },
+              1,
+              0,
+            ],
+          },
+        },
         blockedUsers: { $sum: { $cond: [{ $eq: ['$isBlocked', true] }, 1, 0] } },
       },
     },
   ];
 
-  // Crops: total + active in one pass, then a separate chart grouping.
   const cropCountPipeline: Document[] = [
     {
       $group: {
@@ -91,7 +85,6 @@ export async function getAdminStats(): Promise<AdminStats> {
     { $project: { _id: 0, category: '$_id', count: 1 } },
   ];
 
-  // Batches: total + open in one pass, then a chart grouping by status.
   const batchCountPipeline: Document[] = [
     {
       $group: {
@@ -107,7 +100,6 @@ export async function getAdminStats(): Promise<AdminStats> {
     { $project: { _id: 0, status: '$_id', count: 1 } },
   ];
 
-  // Orders: total in one pass, then a chart grouping by status.
   const orderCountPipeline: Document[] = [{ $group: { _id: null, total: { $sum: 1 } } }];
   const ordersByStatusPipeline: Document[] = [
     { $group: { _id: '$status', count: { $sum: 1 } } },
@@ -115,8 +107,6 @@ export async function getAdminStats(): Promise<AdminStats> {
     { $project: { _id: 0, status: '$_id', count: 1 } },
   ];
 
-  // Only settled Stripe payments count as revenue (same rule as the
-  // operator stats endpoint).
   const revenuePipeline: Document[] = [
     { $match: { status: 'VALID' } },
     { $group: { _id: null, totalRevenue: { $sum: '$amount' } } },
@@ -153,6 +143,7 @@ export async function getAdminStats(): Promise<AdminStats> {
     totalBuyers: userStats?.totalBuyers ?? 0,
     totalOperators: userStats?.totalOperators ?? 0,
     verifiedOperators: userStats?.verifiedOperators ?? 0,
+    pendingOperators: userStats?.pendingOperators ?? 0,
     blockedUsers: userStats?.blockedUsers ?? 0,
     totalCrops: cropStats?.total ?? 0,
     activeCrops: cropStats?.activeOrOpen ?? 0,

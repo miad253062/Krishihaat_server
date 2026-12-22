@@ -5,8 +5,6 @@ import { cropRoutes } from './modules/crops/crop.route.ts';
 
 const app: Express = express();
 
-// The Next.js client runs on a different origin (localhost:3000), so the API
-// must opt into cross-origin requests before any route is mounted.
 app.use(cors());
 
 app.use('/api/crops', cropRoutes);

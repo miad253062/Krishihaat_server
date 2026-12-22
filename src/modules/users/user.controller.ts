@@ -16,12 +16,6 @@ const sendError = (res: Response, status: number, message: string): void => {
   res.status(status).json({ success: false, message, data: null });
 };
 
-/**
- * Identifies the logged-in admin behind a PATCH via the `X-User-Id` /
- * `X-User-Email` headers the Manage Users page sends. This API has no auth
- * layer yet, so it guards against accidental self-lockout only — it is not a
- * substitute for real request authentication.
- */
 const isSelfRequest = async (req: Request, id: string): Promise<boolean> => {
   const requesterId = req.get('x-user-id');
   if (requesterId && requesterId === id) return true;
@@ -85,7 +79,6 @@ export async function updateUserHandler(req: Request, res: Response): Promise<vo
       return sendError(res, 400, 'No updatable fields provided');
     }
 
-    // Nobody may change their own role or block themselves.
     const touchesSelf =
       (payload.role !== undefined || payload.isBlocked !== undefined) &&
       (await isSelfRequest(req, id));

@@ -1,18 +1,8 @@
 import type { Request, Response } from 'express';
 import * as userService from './user.service.ts';
 
-/** Shared with the client's blocked-account banner — keep the wording in sync. */
 export const BLOCKED_MESSAGE = 'Your account has been blocked by the admin.';
 
-/**
- * Rejects the request with 403 when the acting account is blocked. The
- * requester is taken from the `X-User-Id` / `X-User-Email` headers the
- * dashboard sends, falling back to the identity fields the endpoint accepts in
- * its body (buyerEmail, userEmail, operatorEmail, userId, …). This API has no
- * auth layer yet, so a request that names nobody passes through unchecked.
- *
- * Returns `true` once the 403 response has been sent; callers should `return`.
- */
 export async function rejectIfBlocked(
   req: Request,
   res: Response,

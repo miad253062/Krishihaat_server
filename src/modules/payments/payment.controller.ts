@@ -10,7 +10,6 @@ const sendError = (res: Response, status: number, message: string): void => {
   res.status(status).json({ success: false, message, data: null });
 };
 
-/** Maps business-rule failures to their status code; everything else is a 500. */
 const sendCaughtError = (res: Response, error: unknown, label: string): void => {
   if (error instanceof PaymentServiceError) {
     sendError(res, error.status, error.message);

@@ -9,7 +9,6 @@ import {
 
 export const orderRouter = express.Router();
 
-// Body parsing scoped to order routes so app.ts only needs the mount line.
 orderRouter.use(express.json());
 
 orderRouter.post('/init', initOrderHandler);
