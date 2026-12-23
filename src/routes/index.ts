@@ -7,6 +7,7 @@ import { orderRouter } from "../modules/orders/order.route.ts";
 import { operatorRouter } from "../modules/operator/operator.route.ts";
 import { paymentRouter } from "../modules/payments/payment.route.ts";
 import { userRouter } from "../modules/users/user.route.ts";
+import { chartRouter } from "../modules/ai/ai.route.ts";
 
 const router = Router();
 
@@ -18,6 +19,7 @@ router.use('/order', orderRouter);
 router.use('/operator', operatorRouter);
 router.use('/payment', paymentRouter);
 router.use('/user', userRouter);
+router.use('/ai', chartRouter);
 
 
 export default router;
