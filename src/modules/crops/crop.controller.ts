@@ -153,6 +153,9 @@ export async function deleteCropHandler(req: Request, res: Response): Promise<vo
 
     sendSuccess(res, 200, 'Crop deleted successfully', null);
   } catch (error) {
+    if (error instanceof cropService.CropServiceError) {
+      return sendError(res, error.status, error.message);
+    }
     console.error('deleteCrop failed:', error);
     sendError(res, 500, 'Failed to delete crop');
   }
