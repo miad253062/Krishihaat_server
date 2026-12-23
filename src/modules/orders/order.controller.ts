@@ -1,5 +1,4 @@
 import type { Request, Response } from 'express';
-import { rejectIfBlocked } from '../users/block-guard.ts';
 import * as orderService from './order.service.ts';
 import { OrderServiceError } from './order.service.ts';
 import type { OrderInitInput } from './order.model.ts';
@@ -31,12 +30,13 @@ export async function initOrderHandler(req: Request, res: Response): Promise<voi
   try {
     const body = (req.body ?? {}) as Partial<OrderInitInput>;
 
-    if (await rejectIfBlocked(req, res, { email: body.buyerEmail })) return;
+    // The buyer is always the signed-in user, never the request body.
+    const buyerEmail = req.user?.email;
+    if (!buyerEmail) return sendError(res, 401, 'Unauthorized');
 
     if (!isNonEmptyString(body.batchId)) return sendError(res, 400, 'batchId is required');
     if (!isPositiveNumber(body.quantityKg)) return sendError(res, 400, 'quantityKg must be a positive number');
     if (!isNonEmptyString(body.buyerName)) return sendError(res, 400, 'buyerName is required');
-    if (!isNonEmptyString(body.buyerEmail)) return sendError(res, 400, 'buyerEmail is required');
     if (!isNonEmptyString(body.buyerPhone)) return sendError(res, 400, 'buyerPhone is required');
     if (!isNonEmptyString(body.deliveryDistrict)) return sendError(res, 400, 'deliveryDistrict is required');
     if (!isNonEmptyString(body.deliveryAddress)) return sendError(res, 400, 'deliveryAddress is required');
@@ -45,7 +45,7 @@ export async function initOrderHandler(req: Request, res: Response): Promise<voi
       batchId: body.batchId.trim(),
       quantityKg: body.quantityKg,
       buyerName: body.buyerName.trim(),
-      buyerEmail: body.buyerEmail.trim(),
+      buyerEmail,
       buyerPhone: body.buyerPhone.trim(),
       deliveryDistrict: body.deliveryDistrict.trim(),
       deliveryAddress: body.deliveryAddress.trim(),
@@ -59,10 +59,10 @@ export async function initOrderHandler(req: Request, res: Response): Promise<voi
 
 export async function getMyOrdersHandler(req: Request, res: Response): Promise<void> {
   try {
-    const q = req.query as Record<string, unknown>;
-    if (!isNonEmptyString(q.email)) return sendError(res, 400, 'email is required');
+    const email = req.user?.email;
+    if (!email) return sendError(res, 401, 'Unauthorized');
 
-    const orders = await orderService.getMyOrders(q.email.trim());
+    const orders = await orderService.getMyOrders(email);
     sendSuccess(res, 200, 'Orders fetched successfully', orders);
   } catch (error) {
     sendCaughtError(res, error, 'getMyOrders');

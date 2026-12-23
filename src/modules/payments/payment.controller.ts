@@ -53,10 +53,10 @@ export async function cancelPaymentHandler(req: Request, res: Response): Promise
 
 export async function getMyPaymentsHandler(req: Request, res: Response): Promise<void> {
   try {
-    const q = req.query as Record<string, unknown>;
-    if (!isNonEmptyString(q.email)) return sendError(res, 400, 'email is required');
+    const email = req.user?.email;
+    if (!email) return sendError(res, 401, 'Unauthorized');
 
-    const payments = await paymentService.getMyPayments(q.email.trim());
+    const payments = await paymentService.getMyPayments(email);
     sendSuccess(res, 200, 'Payments fetched successfully', payments);
   } catch (error) {
     sendCaughtError(res, error, 'getMyPayments');

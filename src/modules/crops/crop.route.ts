@@ -1,4 +1,5 @@
 import express from 'express';
+import { verifyAdmin, verifyToken } from '../../middlewares/auth.middleware.ts';
 import {
   createCropHandler,
   deleteCropHandler,
@@ -10,9 +11,9 @@ export const cropRoutes = express.Router();
 
 cropRoutes.use(express.json());
 
-cropRoutes.post('/', createCropHandler);
+cropRoutes.post('/', verifyToken, verifyAdmin, createCropHandler);
 cropRoutes.get('/', getAllCropsHandler);
-cropRoutes.patch('/:id', updateCropHandler);
-cropRoutes.delete('/:id', deleteCropHandler);
+cropRoutes.patch('/:id', verifyToken, verifyAdmin, updateCropHandler);
+cropRoutes.delete('/:id', verifyToken, verifyAdmin, deleteCropHandler);
 
 export const cropRouter = cropRoutes;

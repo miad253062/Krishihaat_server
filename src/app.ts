@@ -5,7 +5,15 @@ import { cropRoutes } from './modules/crops/crop.route.ts';
 
 const app: Express = express();
 
-app.use(cors());
+app.use(
+  cors({
+    origin: [
+      'https://krishihaat-client-teal.vercel.app',
+      'http://localhost:3000',
+    ],
+    credentials: true,
+  }),
+);
 
 app.use('/api/crops', cropRoutes);
 app.use('/api/v1', router)
