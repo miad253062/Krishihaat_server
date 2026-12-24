@@ -24,14 +24,12 @@ declare global {
   }
 }
 
-// Loads the account from the "user" collection using the email verifyToken attached.
 async function findDbUser(req: Request): Promise<DbUser | null> {
   const email = req.user?.email;
   if (!email) return null;
   return db.collection<DbUser>('user').findOne({ email });
 }
 
-// Confirms the BetterAuth session cookie is valid and puts the user on the request.
 export async function verifyToken(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
     const session = await auth.api.getSession({ headers: fromNodeHeaders(req.headers) });
@@ -56,7 +54,6 @@ export async function verifyToken(req: Request, res: Response, next: NextFunctio
   }
 }
 
-// Allows only active end users (role "user").
 export async function verifyUser(req: Request, res: Response, next: NextFunction): Promise<void> {
   const user = await findDbUser(req);
 
@@ -68,7 +65,6 @@ export async function verifyUser(req: Request, res: Response, next: NextFunction
   next();
 }
 
-// Allows only operators; writing (create/update) also requires admin verification.
 export async function verifyOperator(req: Request, res: Response, next: NextFunction): Promise<void> {
   const user = await findDbUser(req);
 
@@ -85,7 +81,6 @@ export async function verifyOperator(req: Request, res: Response, next: NextFunc
   next();
 }
 
-// Allows only admins (role "admin").
 export async function verifyAdmin(req: Request, res: Response, next: NextFunction): Promise<void> {
   const user = await findDbUser(req);
 

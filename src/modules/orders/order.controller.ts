@@ -30,7 +30,6 @@ export async function initOrderHandler(req: Request, res: Response): Promise<voi
   try {
     const body = (req.body ?? {}) as Partial<OrderInitInput>;
 
-    // The buyer is always the signed-in user, never the request body.
     const buyerEmail = req.user?.email;
     if (!buyerEmail) return sendError(res, 401, 'Unauthorized');
 

@@ -1,13 +1,11 @@
 import { db } from '../../config/db.ts';
 import type { BatchDocument } from '../batches/batch.model.ts';
 
-// Only the fields the assistant needs to answer a question.
 export type OpenBatch = Pick<
   BatchDocument,
   'cropName' | 'title' | 'pricePerKg' | 'availableKg' | 'district' | 'farmName'
 >;
 
-// The one rule the model must always follow.
 export const SYSTEM_INSTRUCTION =
   "You are KrishiHaat's helpful agricultural assistant. " +
    'Reply in plain text without Markdown bold asterisks.' +
@@ -15,7 +13,6 @@ export const SYSTEM_INSTRUCTION =
   'Answer using only the live harvest batch data provided with each question. ' +
   'If a crop is not in that data, politely tell the user it is not available right now.';
 
-// Harvest batches buyers can order right now.
 export async function getOpenBatchesForAi(): Promise<OpenBatch[]> {
   return db
     .collection<BatchDocument>('batches')

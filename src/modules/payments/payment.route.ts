@@ -11,7 +11,6 @@ export const paymentRouter = express.Router();
 
 paymentRouter.use(express.json());
 
-// Stripe redirects the buyer here, so these two stay public.
 paymentRouter.get('/verify', verifyPaymentHandler);
 paymentRouter.post('/cancel', cancelPaymentHandler);
 paymentRouter.get('/my', verifyToken, verifyUser, getMyPaymentsHandler);
